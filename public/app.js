@@ -91,11 +91,14 @@
     S.failed = false; S.backoff = 0; banner('poll', null); syncServer(data.server_now);
     S.avail = data; S.availAt = Date.now(); S.statuses = Object.fromEntries((data.tables || []).map((x) => [x.code, x]));
     if (!S.time) { // pick default: "now" if open now, else first slot with free tables, else first slot
-      const canNow = data.is_now && data.hours?.is_open && (data.tables || []).some((x) => x.ui_status === 'free' && x.fits);
-      if (canNow && S.date === localParts(serverNow()).date) { S.isNow = true; S.time = 'now'; }
+      const lp = localParts(serverNow()); const toMin = (hm) => hm ? (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5)) : 0; const minBefore = S.layout?.settings?.immediate_min_before_last_seating ?? 30;
+      const nowOk = data.hours?.is_open && data.hours?.last_seating && toMin(lp.time) >= toMin((data.hours.opens_at || '').slice(0, 5)) && toMin(lp.time) <= toMin(data.hours.last_seating.slice(0, 5)) - minBefore;
+      const canNow = nowOk && (data.tables || []).some((x) => x.ui_status === 'free' && x.fits);
+      if (canNow && S.date === lp.date) { S.isNow = true; S.time = 'now'; }
       else { const slot = (data.slots || []).find((s) => s.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; S.isNow = false; return refresh(true); } }
     }
-    renderTimes(); renderFloor(); updateCta(); updateEmpty(); tickStatus(); schedulePoll(POLL_MS);
+    renderTimes(); if (!S.time) { const slot = (data.slots || []).find((x) => x.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; return refresh(true); } }
+    renderFloor(); updateCta(); updateEmpty(); tickStatus(); schedulePoll(POLL_MS);
   }
   function tickStatus() { if (!S.availAt) return; const s = Math.round((Date.now() - S.availAt) / 1000); setStatus(S.failed ? 'error' : s > 45 ? 'stale' : '', S.failed ? 'not updated' : `updated ${s}s ago`); }
   setInterval(tickStatus, 1000);
@@ -106,7 +109,12 @@
     const isToday = S.date === localParts(serverNow()).date;
     const nowOk = isToday && a.hours?.is_open && (a.is_now ? true : true);
     const parts = [];
-    if (isToday && a.hours?.is_open) parts.push(`<button class="pill now" role="radio" data-t="now" aria-checked="${S.time === 'now'}" aria-pressed="${S.time === 'now'}">Now <span class="n">${esc(localParts(serverNow()).time)}</span></button>`);
+    // "Now" only while immediate booking is allowed: open now and at least N minutes before last seating (N from settings)
+    const nowLocal = localParts(serverNow()).time; const lastSeat = (a.hours?.last_seating || '').slice(0, 5); const minBefore = S.layout?.settings?.immediate_min_before_last_seating ?? 30;
+    const toMin = (hm) => hm ? (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5)) : 0;
+    const nowAllowed = isToday && a.hours?.is_open && lastSeat && toMin(nowLocal) >= toMin((a.hours?.opens_at || '').slice(0, 5)) && toMin(nowLocal) <= toMin(lastSeat) - minBefore;
+    if (nowAllowed) parts.push(`<button class="pill now" role="radio" data-t="now" aria-checked="${S.time === 'now'}" aria-pressed="${S.time === 'now'}">Now <span class="n">${esc(nowLocal)}</span></button>`);
+    else if (S.time === 'now') { S.time = null; }
     for (const s of a.slots || []) parts.push(`<button class="pill" role="radio" data-t="${s.time}" aria-checked="${S.time === s.time}" aria-pressed="${S.time === s.time}" ${s.free_tables === 0 ? 'aria-describedby="full"' : ''}>${s.time} <span class="n">${s.free_tables === 0 ? 'full' : s.free_tables + ' free'}</span></button>`);
     if (!parts.length) parts.push(`<span class="caption" style="padding:0 var(--sp-2)">${a.hours?.is_open === false ? esc(a.hours?.reason || 'Closed on this day') : 'No slots left today'}</span>`);
     $('times').innerHTML = parts.join('');
@@ -149,6 +157,7 @@
     if (S.party > S.maxSeats) return ['Message the manager for large parties', true];
     const horizon = S.layout?.settings?.booking_horizon_days ?? 7; const today = localParts(serverNow()).date;
     if (S.date && S.date > addDays(today, horizon)) return [`Booking for ${fmtDate(S.date)} opens on ${fmtDate(addDays(S.date, -horizon))}`, true];
+    if (!S.time) return [S.avail?.hours?.is_open === false ? 'Closed on this day — pick another date' : 'No slots left today — pick another date', true];
     if (!S.selected) return ['Select a table on the plan', true];
     const st = S.statuses[S.selected]; if (!st) return ['Select a table on the plan', true];
     if (st.ui_status !== 'free') return [`Table ${S.selected} is ${st.ui_status === 'occupied' ? 'occupied' : st.ui_status === 'blocked' ? 'unavailable' : 'reserved'}`, true];
@@ -167,7 +176,8 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 
   function openTableCard(forceFree) {
-    const code = S.selected; if (!code) return; const t = S.tables[code], st = forceFree ? { ui_status: 'free', fits: (S.statuses[code] || {}).fits } : (S.statuses[code] || {});
+    const code = S.selected; if (!code) return;
+    if (!S.time) { showError('No time selected', S.avail?.hours?.is_open === false ? 'We are closed on this day. Please pick another date.' : 'There are no bookable slots left today. Please pick another date.'); return; } const t = S.tables[code], st = forceFree ? { ui_status: 'free', fits: (S.statuses[code] || {}).fits } : (S.statuses[code] || {});
     S.mode = 'card';
     const zone = (S.layout.zones || []).find((z) => z.id === t.zone_id)?.name || '';
     const badge = `<span class="badge ${st.ui_status || 'free'}">● ${({ free: 'Free', held: 'On hold', reserved: 'Reserved', occupied: 'Occupied', blocked: 'Unavailable' })[st.ui_status] || 'Free'}</span>`;
