@@ -32,17 +32,6 @@
   <div id="banners"></div>
 
   <main class="main">
-    <section class="plan-col">
-      <div class="floor-wrap"><div class="floor skeleton" id="floor" aria-busy="true"></div></div>
-      <div class="legend" aria-hidden="true">
-        <span class="item"><span class="sw"></span>Free</span>
-        <span class="item"><span class="sw occupied"></span>Occupied</span>
-        <span class="item"><span class="sw reserved"></span>Reserved</span>
-        <span class="item"><span class="sw held"></span>On hold</span>
-        <span class="item"><span class="sw blocked"></span>Unavailable</span>
-      </div>
-    </section>
-
     <section class="controls" id="controls">
       <div class="section-title"><h3>Date</h3><span class="caption" id="dateHint"></span></div>
       <div class="scroll-x" id="days" role="radiogroup" aria-label="Date"></div>
@@ -59,6 +48,17 @@
       <div id="emptyState" class="empty" hidden></div>
       <div class="side-cta"><button class="btn primary" id="ctaSide" disabled>Select a table on the plan</button></div>
     </section>
+    <section class="plan-col">
+      <div class="floor-wrap"><div class="floor skeleton" id="floor" aria-busy="true"></div></div>
+      <div class="legend" aria-hidden="true">
+        <span class="item"><span class="sw"></span>Free</span>
+        <span class="item"><span class="sw occupied"></span>Occupied</span>
+        <span class="item"><span class="sw reserved"></span>Reserved</span>
+        <span class="item"><span class="sw held"></span>On hold</span>
+        <span class="item"><span class="sw blocked"></span>Unavailable</span>
+      </div>
+    </section>
+
   </main>
 
   <div class="bottom-cta"><div class="inner"><button class="btn primary" id="cta" disabled>Select a table on the plan</button></div></div>

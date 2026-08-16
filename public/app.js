@@ -67,7 +67,7 @@
     if (openFrom && openFrom > today) banner('opens', 'info', `Online booking opens on <b>${esc(fmtDate(openFrom, { day: 'numeric', month: 'long', year: 'numeric' }))}</b> after our renovation. Each date can be booked up to ${horizon} days ahead — from <b>${esc(fmtDate(addDays(openFrom, -horizon), { day: 'numeric', month: 'long' }))}</b>.`);
     const days = []; for (let i = 0; i <= horizon; i++) { const d = addDays(today, i); if (d >= start) days.push(d); }
     if (!days.length || days[days.length - 1] < start) { for (let i = 0; i < 8; i++) days.push(addDays(start, i)); }
-    S.days = days; S.date = days[0]; renderDays();
+    S.days = days; S.date = days[0]; renderDays(); $('dateHint').textContent = fmtDate(S.date, { month: 'long', year: 'numeric' });
     return true;
   }
   function renderDays() {
@@ -97,7 +97,9 @@
       if (canNow && S.date === lp.date) { S.isNow = true; S.time = 'now'; }
       else { const slot = (data.slots || []).find((s) => s.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; S.isNow = false; return refresh(true); } }
     }
-    renderTimes(); if (!S.time) { const slot = (data.slots || []).find((x) => x.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; return refresh(true); } }
+    renderTimes(); if (!S.time) { const slot = (data.slots || []).find((x) => x.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; return refresh(true); }
+      // nothing left today: move to the next day automatically (only on first load, never while the user is choosing)
+      if (!S.autoAdvanced && S.date === localParts(serverNow()).date && S.days && S.days.length > 1) { S.autoAdvanced = true; S.date = S.days[1]; renderDays(); return refresh(true); } }
     renderFloor(); updateCta(); updateEmpty(); tickStatus(); schedulePoll(POLL_MS);
   }
   function tickStatus() { if (!S.availAt) return; const s = Math.round((Date.now() - S.availAt) / 1000); setStatus(S.failed ? 'error' : s > 45 ? 'stale' : '', S.failed ? 'not updated' : `updated ${s}s ago`); }
@@ -119,8 +121,8 @@
     if (!parts.length) parts.push(`<span class="caption" style="padding:0 var(--sp-2)">${a.hours?.is_open === false ? esc(a.hours?.reason || 'Closed on this day') : 'No slots left today'}</span>`);
     $('times').innerHTML = parts.join('');
     $('times').querySelectorAll('.pill').forEach((b) => b.addEventListener('click', () => { S.time = b.dataset.t; S.isNow = b.dataset.t === 'now'; select(null); renderTimes(); refresh(true); }));
-    $('timeHint').textContent = a.hours?.last_seating ? `Last seating ${a.hours.last_seating.slice(0, 5)}` : '';
-    $('dateHint').textContent = a.hours?.is_open === false ? 'Closed' : '';
+    $('timeHint').textContent = `${fmtDate(S.date, { weekday: 'short', day: 'numeric', month: 'long' })}${a.hours?.last_seating ? ' · last seating ' + a.hours.last_seating.slice(0, 5) : ''}`;
+    $('dateHint').textContent = (a.hours?.is_open === false ? 'Closed · ' : '') + fmtDate(S.date, { month: 'long', year: 'numeric' });
     const sel = $('times').querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function renderFloor() {
