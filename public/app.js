@@ -10,7 +10,7 @@
   const POLL_MS = 15000, BACKOFF = [10000, 20000, 40000, 60000];
 
   const S = {
-    layout: null, tables: {}, maxSeats: 6, party: 2, date: null, time: null, isNow: false,
+    layout: null, tables: {}, maxSeats: 6, party: 2, date: null, time: null, isNow: false, duration: null, durations: [30, 60, 90, 120],
     avail: null, availAt: 0, statuses: {}, selected: null, pollTimer: null, backoff: 0, lastOk: null, failed: false,
     hold: null, holdTimer: null, extendUsed: false, sessionId: null, ts: { widgetId: null, token: null }, mode: 'browse',
     serverOffset: 0, // server_now - Date.now() at last sync
@@ -55,6 +55,7 @@
     S.layout = data; syncServer(data.server_now);
     S.tables = Object.fromEntries((data.tables || []).map((t) => [t.code, t]));
     S.maxSeats = data.settings?.max_table_seats || 6;
+    S.durations = (data.settings?.duration_choices || [30, 60, 90, 120]).map(Number); const dd = Number(data.settings?.default_duration || 90); S.duration = S.durations.includes(dd) ? dd : S.durations[Math.min(1, S.durations.length - 1)]; renderDurations();
     $('partyHint').textContent = `Up to ${S.maxSeats} online · larger parties via the manager`;
     const wa = data.manager_whatsapp ? 'https://wa.me/' + String(data.manager_whatsapp).replace(/[^0-9]/g, '') : null;
     if (wa) { $('footWa').href = wa; }
@@ -82,7 +83,7 @@
     if (!S.date) return;
     if (document.visibilityState !== 'visible' && !userAction) { schedulePoll(POLL_MS); return; }
     const t = S.time || 'now';
-    const { data } = await api(`availability?date=${S.date}&time=${encodeURIComponent(t)}&party_size=${S.party}${fresh ? '&fresh=' + Date.now() : ''}`);
+    const { data } = await api(`availability?date=${S.date}&time=${encodeURIComponent(t)}&party_size=${S.party}&duration=${S.duration || ''}${fresh ? '&fresh=' + Date.now() : ''}`);
     if (!data.ok) {
       S.failed = true; S.backoff = Math.min(S.backoff + 1, BACKOFF.length);
       setStatus('error', 'not updated'); banner('poll', 'error', "Couldn't refresh table status. Booking is paused until we reconnect.");
@@ -100,6 +101,7 @@
     renderTimes(); if (!S.time) { const slot = (data.slots || []).find((x) => x.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; return refresh(true); }
       // nothing left today: move to the next day automatically (only on first load, never while the user is choosing)
       if (!S.autoAdvanced && S.date === localParts(serverNow()).date && S.days && S.days.length > 1) { S.autoAdvanced = true; S.date = S.days[1]; renderDays(); return refresh(true); } }
+    if (renderDurations()) return refresh(true); // duration no longer fits before closing → re-query with the shorter one
     renderFloor(); updateCta(); updateEmpty(); tickStatus(); schedulePoll(POLL_MS);
   }
   function tickStatus() { if (!S.availAt) return; const s = Math.round((Date.now() - S.availAt) / 1000); setStatus(S.failed ? 'error' : s > 45 ? 'stale' : '', S.failed ? 'not updated' : `updated ${s}s ago`); }
@@ -124,6 +126,24 @@
     $('timeHint').textContent = `${fmtDate(S.date, { weekday: 'short', day: 'numeric', month: 'long' })}${a.hours?.last_seating ? ' · last seating ' + a.hours.last_seating.slice(0, 5) : ''}`;
     $('dateHint').textContent = (a.hours?.is_open === false ? 'Closed · ' : '') + fmtDate(S.date, { month: 'long', year: 'numeric' });
     const sel = $('times').querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  const durLabel = (m) => m < 60 ? `${m} min` : (m % 60 === 0 ? `${m / 60} h` : `${(m / 60).toFixed(1).replace('.0', '')} h`);
+  // minutes left until closing for the selected start time (null = unknown / no cap)
+  function minutesToClose() {
+    const a = S.avail; if (!a || !a.hours?.closes_at) return null;
+    const toMin = (hm) => hm ? (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5)) : 0;
+    const start = S.time === 'now' || !S.time ? toMin(localParts(serverNow()).time) : toMin(S.time);
+    return Math.max(0, toMin(a.hours.closes_at.slice(0, 5)) - start);
+  }
+  function renderDurations() {
+    const el = $('durations'); if (!el) return;
+    const cap = minutesToClose(); const ok = (m) => cap == null || m <= cap;
+    let changed = false; if (S.duration && !ok(S.duration)) { const fit = S.durations.filter(ok); if (fit.length) { S.duration = fit[fit.length - 1]; changed = true; } }
+    el.innerHTML = S.durations.map((m) => `<button class="pill" role="radio" data-m="${m}" aria-checked="${m === S.duration}" aria-pressed="${m === S.duration}" ${ok(m) ? '' : 'disabled aria-disabled="true" title="We close at ' + esc((S.avail.hours.closes_at || '').slice(0, 5)) + '"'}>${durLabel(m)}</button>`).join('');
+    el.querySelectorAll('.pill:not([disabled])').forEach((b) => b.addEventListener('click', () => { S.duration = +b.dataset.m; renderDurations(); select(null); refresh(true); }));
+    const closes = (S.avail?.hours?.closes_at || '').slice(0, 5);
+    $('durHint').textContent = cap != null && S.durations.some((m) => !ok(m)) ? `We close at ${closes}` : 'How long you plan to stay';
+    return changed;
   }
   function renderFloor() {
     const el = $('floor'); el.classList.remove('skeleton'); el.removeAttribute('aria-busy');
@@ -162,7 +182,7 @@
     if (!S.time) return [S.avail?.hours?.is_open === false ? 'Closed on this day — pick another date' : 'No slots left today — pick another date', true];
     if (!S.selected) return ['Select a table on the plan', true];
     const st = S.statuses[S.selected]; if (!st) return ['Select a table on the plan', true];
-    if (st.ui_status !== 'free') return [`Table ${S.selected} is ${st.ui_status === 'occupied' ? 'occupied' : st.ui_status === 'blocked' ? 'unavailable' : 'reserved'}`, true];
+    if (st.ui_status !== 'free') return [st.max_duration && Number(st.max_duration) < (S.duration || 0) ? `Table ${S.selected}: free for up to ${durLabel(Number(st.max_duration))} — tap for options` : `Table ${S.selected} is ${st.ui_status === 'occupied' ? 'occupied' : st.ui_status === 'blocked' ? 'unavailable' : 'reserved'}`, st.max_duration && Number(st.max_duration) < (S.duration || 0) ? false : true];
     if (!st.fits) return [`Table ${S.selected} seats ${S.tables[S.selected]?.seats_min}–${S.tables[S.selected]?.seats_max}`, true];
     return [`Book Table ${S.selected}`, false];
   }
@@ -184,16 +204,19 @@
     const zone = (S.layout.zones || []).find((z) => z.id === t.zone_id)?.name || '';
     const badge = `<span class="badge ${st.ui_status || 'free'}">● ${({ free: 'Free', held: 'On hold', reserved: 'Reserved', occupied: 'Occupied', blocked: 'Unavailable' })[st.ui_status] || 'Free'}</span>`;
     const when = S.time === 'now' ? `Now · ${localParts(serverNow()).time}` : `${fmtDate(S.date)} · ${S.time}`;
-    const dur = S.avail?.slot?.duration_minutes || 90;
+    const dur = S.duration || S.avail?.slot?.duration_minutes || 90;
     const fits = st.fits !== false, free = st.ui_status === 'free' && t.bookable;
+    const maxDur = st.max_duration ? Number(st.max_duration) : null;
     let footer;
     if (S.party > S.maxSeats) footer = `<p class="caption" style="text-align:center">Our largest table seats ${S.maxSeats}.</p>${waBtn('For your party, message the manager')}`;
     else if (!fits) footer = `<p class="caption" style="text-align:center">Table ${code} seats ${t.seats_min}–${t.seats_max}. Change the number of guests or pick another table.</p><button class="btn neutral" id="sheetBack">Back to the plan</button>`;
+    else if (!free && maxDur && maxDur < dur) footer = `<p class="caption" style="text-align:center">Table ${code} is free at this time for up to <b>${durLabel(maxDur)}</b> — the next booking starts right after.</p><button class="btn secondary" id="shortenBtn">Book for ${durLabel(maxDur)} instead</button><button class="btn neutral" id="sheetBack">Choose another table</button>`;
     else if (!free) footer = `<button class="btn neutral" id="sheetBack">Choose another table</button>${waBtn('Or ask the manager')}`;
     else footer = `<div class="turnstile-slot" id="tsSlot"></div><button class="btn primary" id="holdBtn">Book Table ${code}</button>`;
     openSheet(`<div class="head-row"><div><h2 id="sheetTitle">Table ${code}</h2><div class="subhead">${esc(zone)}${zone ? ' · ' : ''}seats ${t.seats_min}–${t.seats_max}</div></div>${badge}</div>`,
-      `<dl class="kv"><dt>When</dt><dd>${esc(when)} · ${dur} min</dd><dt>Guests</dt><dd>${S.party}</dd></dl>`, footer);
+      `<dl class="kv"><dt>When</dt><dd>${esc(when)}</dd><dt>Duration</dt><dd>${durLabel(dur)}</dd><dt>Guests</dt><dd>${S.party}</dd></dl>`, footer);
     const back = $('sheetBack'); if (back) back.addEventListener('click', () => { closeSheet(); });
+    const sh = $('shortenBtn'); if (sh) sh.addEventListener('click', async () => { S.duration = maxDur; renderDurations(); await refresh(true, true); openTableCard(); });
     if (free && fits) { renderTurnstile(); $('holdBtn').addEventListener('click', doHold); }
   }
 
@@ -217,7 +240,7 @@
     const btn = $('holdBtn'); if (!btn || btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Holding the table…';
     const tok = await getTurnstileToken();
     const starts_at = S.time === 'now' ? null : `${S.date}T${S.time}:00+04:00`;
-    const { status, data } = await api('hold', { method: 'POST', body: { table_code: S.selected, starts_at, party_size: S.party, immediate: S.time === 'now', session_id: S.sessionId, turnstile_token: tok || '' } });
+    const { status, data } = await api('hold', { method: 'POST', body: { table_code: S.selected, starts_at, party_size: S.party, duration_minutes: S.duration, immediate: S.time === 'now', session_id: S.sessionId, turnstile_token: tok || '' } });
     if (window.turnstile && S.ts.widgetId != null) { try { window.turnstile.reset(S.ts.widgetId); } catch {} S.ts.token = null; }
     if (!data.ok) { handleHoldError(status, data); return; }
     syncServer(data.server_now); S.hold = data; S.extendUsed = false; S.mode = 'form'; openForm();
