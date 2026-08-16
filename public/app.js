@@ -166,8 +166,8 @@
   $('sheetClose').addEventListener('click', closeSheet); scrim.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 
-  function openTableCard() {
-    const code = S.selected; if (!code) return; const t = S.tables[code], st = S.statuses[code] || {};
+  function openTableCard(forceFree) {
+    const code = S.selected; if (!code) return; const t = S.tables[code], st = forceFree ? { ui_status: 'free', fits: (S.statuses[code] || {}).fits } : (S.statuses[code] || {});
     S.mode = 'card';
     const zone = (S.layout.zones || []).find((z) => z.id === t.zone_id)?.name || '';
     const badge = `<span class="badge ${st.ui_status || 'free'}">● ${({ free: 'Free', held: 'On hold', reserved: 'Reserved', occupied: 'Occupied', blocked: 'Unavailable' })[st.ui_status] || 'Free'}</span>`;
@@ -243,8 +243,8 @@
       <div class="timer" id="timer"><div class="bar"><i id="timerBar"></i></div><span class="t mono subhead" id="timerText" aria-live="off">--:--</span></div>
       <div class="footnote" id="timerHint" aria-live="polite">Table is held for you while you fill in the form</div>`,
       `<form id="bookForm" novalidate>
-        <div class="grid2"><div class="field"><label for="fn">First name</label><input id="fn" name="first_name" autocomplete="given-name" required maxlength="80"></div>
-        <div class="field"><label for="ln">Last name</label><input id="ln" name="last_name" autocomplete="family-name" required maxlength="80"></div></div>
+        <div class="grid2"><div class="field"><label for="fn">First name</label><input id="fn" name="first_name" autocomplete="given-name" required maxlength="80"><span class="hint" hidden></span></div>
+        <div class="field"><label for="ln">Last name</label><input id="ln" name="last_name" autocomplete="family-name" required maxlength="80"><span class="hint" hidden></span></div></div>
         <div class="field" style="margin-top:12px"><label for="ph">Mobile</label><input id="ph" name="phone" inputmode="tel" autocomplete="tel" placeholder="050 123 4567" required><span class="hint" id="phHint">UAE numbers can be entered without +971</span></div>
         <div class="field" style="margin-top:12px"><label for="em">Email</label><input id="em" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254"><span class="hint" id="emHint">For your confirmation and reminder</span></div>
         <div class="field" style="margin-top:12px"><label for="nt">Special request <span style="color:var(--text-3)">(optional)</span></label><input id="nt" name="guest_note" maxlength="500" placeholder="Window seat, birthday…"></div>
@@ -284,15 +284,15 @@
     openSheet(`<div class="head-row"><div><h2 id="sheetTitle">Time's up</h2><p class="subhead">We held Table ${esc(code)} for ${Math.round((S.layout.settings?.hold_ttl_seconds || 300) / 60)} minutes. It's back on the plan now — try again and we'll grab it if it's still free.</p></div></div>`, '',
       `<button class="btn primary" id="retryBtn">Try again · Table ${esc(code)}</button><button class="btn neutral" id="sheetBack">Choose another table</button>`);
     $('sheetBack').addEventListener('click', closeSheet);
-    $('retryBtn').addEventListener('click', async () => { S.selected = code; S.mode = 'card'; openTableCard(); refresh(true); });
+    $('retryBtn').addEventListener('click', async () => { S.selected = code; S.mode = 'card'; openTableCard(true); refresh(true); }); // server decides; the cached plan may still show the old hold
   }
   const readForm = () => ({ hold_token: S.hold?.hold_token, first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), email: $('em').value.trim(), guest_note: $('nt').value.trim() || null, marketing_opt_in: $('mkt').checked });
   function validateForm(v) {
-    let ok = true; const mark = (id, bad, msg) => { const f = $(id).closest('.field'); f.classList.toggle('error', bad); const h = f.querySelector('.hint'); if (h && bad) h.textContent = msg; if (bad) ok = false; };
+    let ok = true; const mark = (id, bad, msg) => { const f = $(id).closest('.field'); f.classList.toggle('error', bad); const h = f.querySelector('.hint'); if (h && bad) { h.textContent = msg; h.hidden = false; } if (bad) ok = false; };
     mark('fn', !v.first_name, 'Please enter your first name'); mark('ln', !v.last_name, 'Please enter your last name');
     mark('ph', v.phone.replace(/[^0-9]/g, '').length < 8, 'Please check the mobile number');
     mark('em', !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.email), 'Please check the email address');
-    if (!$('privacy').checked) { $('formError').textContent = 'Please accept the Privacy Notice to continue.'; ok = false; } else $('formError').textContent = '';
+    if (!$('privacy').checked) { $('formError').textContent = 'Please accept the Privacy Policy to continue.'; ok = false; } else $('formError').textContent = '';
     return ok;
   }
   async function doConfirm() {

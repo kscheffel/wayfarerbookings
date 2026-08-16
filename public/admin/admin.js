@@ -1,6 +1,7 @@
 /* Cafe Wayfarer — admin (behind Cloudflare Access). Reads via /admin/api/* (staff RPC), writes via /admin/api/action (n8n). */
 (() => {
   'use strict';
+  if (location.hostname !== 'wayfarer-book.pages.dev' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') { location.replace('https://wayfarer-book.pages.dev/admin/'); }
   { const st = document.createElement('style'); st.textContent = WayfarerFloor.CSS; document.head.appendChild(st); }
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -143,7 +144,7 @@
       case 'decline': return askConfirm('Decline this request?', 'The table is released and the guest receives an email.', 'Decline', () => run('approve', { occupancy_id: o.id, decision: 'decline' }, 'Declined'));
       case 'feedback': return run('feedback_send', { occupancy_id: o.id }, 'Survey queued');
       case 'note': return form('Staff note', `<div class="field"><label for="staff_note">Note</label><input id="staff_note" name="staff_note" value="${esc(o.staff_note || '')}" maxlength="500" placeholder="e.g. joined with table 5"></div>`, 'Save', (v) => run('note', { occupancy_id: o.id, staff_note: v.staff_note }, 'Saved'));
-      case 'walkin': return form(`Walk-in · Table ${t.code}`, `${stepperHtml('party_size', Math.max(t.seats_min, 2), 1, 12)}<div class="grid2" style="margin-top:12px"><div class="field"><label for="first_name">Name (optional)</label><input id="first_name" name="first_name" maxlength="80"></div><div class="field"><label for="phone">Mobile (optional)</label><input id="phone" name="phone" inputmode="tel"></div></div>`, 'Seat now', (v) => run('walkin', { table_code: t.code, party_size: +v.party_size, first_name: v.first_name, phone: v.phone }, `Walk-in seated at ${t.code}`)).then(() => wireStepper(1, 12));
+      case 'walkin': return form(`Walk-in · Table ${t.code}`, `${stepperHtml('party_size', Math.max(t.seats_min, 2), 1, 12)}<div class="grid2" style="margin-top:12px"><div class="field"><label for="first_name">Name (optional)</label><input id="first_name" name="first_name" maxlength="80"></div><div class="field"><label for="phone">Mobile (optional)</label><input id="phone" name="phone" inputmode="tel"></div></div>`, 'Seat now', (v) => run('walkin', { table_code: t.code, party_size: +v.party_size, first_name: v.first_name, phone: v.phone }, `Walk-in seated at ${t.code}`)), wireStepper(1, 12);
       case 'block': { const now = localDateTime(S.floor.server_now); return form(`Block table ${t.code}`, `<div class="grid2"><div class="field"><label for="starts_at">From</label><input id="starts_at" name="starts_at" type="datetime-local" value="${now}"></div><div class="field"><label for="ends_at">Until</label><input id="ends_at" name="ends_at" type="datetime-local" value="${now.slice(0, 11)}23:00"></div></div><div class="field" style="margin-top:12px"><label for="reason">Reason</label><input id="reason" name="reason" maxlength="200" placeholder="Maintenance, private event…"></div>`, 'Block', (v) => run('block', { table_code: t.code, starts_at: v.starts_at + ':00+04:00', ends_at: v.ends_at + ':00+04:00', reason: v.reason }, `Table ${t.code} blocked`)); }
       case 'phone': return phoneBooking(t);
     }

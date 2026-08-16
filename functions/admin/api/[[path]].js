@@ -3,6 +3,7 @@ import { n8n, rpc, json, err } from '../../_lib.js';
 // Reads (floor, guest, day, settings) -> Supabase staff_rpc (no n8n executions spent on polling).
 // Writes -> n8n wf-admin with the manager's email as actor.
 async function verifyAccess(request, env) {
+  if (env.DEV_ACTOR && (request.headers.get('host') || '').startsWith('127.0.0.1')) return env.DEV_ACTOR; // local development only (.dev.vars); never set in production
   const jwt = request.headers.get('cf-access-jwt-assertion') || (request.headers.get('cookie') || '').match(/CF_Authorization=([^;]+)/)?.[1];
   if (!jwt) return null;
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null; // fail closed until Access is configured
