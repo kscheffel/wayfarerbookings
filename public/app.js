@@ -248,7 +248,7 @@
         <div class="field" style="margin-top:12px"><label for="ph">Mobile</label><input id="ph" name="phone" inputmode="tel" autocomplete="tel" placeholder="050 123 4567" required><span class="hint" id="phHint">UAE numbers can be entered without +971</span></div>
         <div class="field" style="margin-top:12px"><label for="em">Email</label><input id="em" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254"><span class="hint" id="emHint">For your confirmation and reminder</span></div>
         <div class="field" style="margin-top:12px"><label for="nt">Special request <span style="color:var(--text-3)">(optional)</span></label><input id="nt" name="guest_note" maxlength="500" placeholder="Window seat, birthday…"></div>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="privacy" required><span>I agree to the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Notice</a>. Booking details are used only for this reservation.</span></label>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="privacy" required><span>I agree to the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. Booking details are used only for this reservation.</span></label>
         <label class="check"><input type="checkbox" id="mkt"><span>Send me occasional news and offers from Cafe Wayfarer</span></label>
         <div id="formError" class="caption" style="color:var(--red)" role="alert"></div>
       </form>`,
@@ -312,7 +312,7 @@
     const b = d.booking; const status = b.status;
     const ics = () => {
       const s = new Date(b.starts_at), e = new Date(b.ends_at); const f = (x) => x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-      const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cafe Wayfarer//Booking//EN', 'BEGIN:VEVENT', `UID:${b.code}@cafewayfarer.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(s)}`, `DTEND:${f(e)}`, `SUMMARY:Cafe Wayfarer — Table ${b.table_code} (${b.code})`, `DESCRIPTION:Reservation ${b.code} for ${b.party_size} guests. Cancel: ${d.cancel_url}`, 'LOCATION:Cafe Wayfarer, The Ritz-Carlton DIFC, Dubai', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cafe Wayfarer//Booking//EN', 'BEGIN:VEVENT', `UID:${b.code}@cafewayfarer.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(s)}`, `DTEND:${f(e)}`, `SUMMARY:Cafe Wayfarer — Table ${b.table_code} (${b.code})`, `DESCRIPTION:Reservation ${b.code} for ${b.party_size} guests. Cancel: ${d.cancel_url}`, 'LOCATION:Cafe Wayfarer, DIFC, The Ritz-Carlton, Ground Floor, Dubai', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(txt);
     };
     openSheet(`<div class="head-row"><div><h2 id="sheetTitle">${status === 'pending_approval' ? 'Request received' : "You're booked"}</h2></div></div>`,
