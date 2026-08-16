@@ -1,5 +1,7 @@
 /* Admin-specific layout on top of app.css tokens */
-.admin .main { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(64px + var(--safe-bottom) + var(--sp-4)); }
+.admin .main { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(64px + var(--safe-bottom) + var(--block-gap)); }
+.admin .side { display: grid; gap: var(--block-gap); }
+.admin .side .pad + .pad { margin-top: 0; }
 @media (min-width: 900px) { .admin .main { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } .admin .plan-col { position: sticky; top: var(--sp-4); } }
 .admin .view { display: contents; }
 .admin .view[hidden] { display: none; }
@@ -8,7 +10,7 @@
 .tabbar button { flex: 1; display: grid; place-items: center; gap: 2px; padding: var(--sp-2) 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--text-2); }
 .tabbar button[aria-current="page"] { color: var(--accent); }
 .tabbar svg { width: 24px; height: 24px; }
-.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
 .action-grid .btn { height: 56px; flex-direction: column; gap: 2px; font-size: var(--fs-subhead); padding: 0 var(--sp-3); }
 .action-grid .btn small { font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 400; opacity: 0.8; }
 .tbl-num.occupied { background: var(--amber-tint); color: var(--amber); } .tbl-num.reserved, .tbl-num.held { background: var(--red-tint); color: var(--red); } .tbl-num.blocked, .tbl-num.closed, .tbl-num.cancelled, .tbl-num.no_show { background: var(--grey-tint-24); color: var(--text-2); }
@@ -18,14 +20,17 @@
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(80px + var(--safe-bottom)); transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-button); font-size: var(--fs-subhead); opacity: 0; transition: all var(--dur-base) var(--ease); z-index: 20; max-width: calc(100% - 32px); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .badge.pending { background: var(--amber-tint); color: var(--amber); } .badge.returning { background: var(--green-tint); color: var(--green); } .badge.new { background: var(--accent-tint); color: var(--accent); } .badge.warn { background: var(--red-tint); color: var(--red); }
-.alert-card { margin: 0 var(--page-pad) var(--sp-3); }
+.alert-card { margin: 0 var(--page-pad); }
 .confirm-box { background: var(--red-tint); border-radius: var(--radius-button); padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-2); }
 .seg { display: flex; background: var(--grey-tint-12); border-radius: var(--radius-button); padding: 3px; }
 .seg button { flex: 1; height: 38px; min-height: 38px; border-radius: 10px; font-size: var(--fs-subhead); font-weight: 500; }
 .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
-.settings-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: var(--hit-target); }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: var(--hit-target); flex-wrap: wrap; padding: var(--sp-2) 0; }
+.settings-row > div:first-child { flex: 1 1 200px; min-width: 0; }
 .switch { width: 51px; height: 31px; border-radius: 16px; background: var(--grey-tint-24); position: relative; transition: background var(--dur-fast); flex: 0 0 auto; min-width: 51px; min-height: 31px; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: transform var(--dur-fast) var(--ease); }
 .switch[aria-checked="true"] { background: var(--green); } .switch[aria-checked="true"]::after { transform: translateX(20px); }
 .hours-grid { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: var(--sp-2) var(--sp-3); align-items: center; font-size: var(--fs-subhead); }
-.hours-grid input { height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); padding: 0 var(--sp-2); width: 100%; min-width: 0; font-size: var(--fs-subhead); }
+.hours-grid input { height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); padding: 0 var(--sp-1); width: 100%; min-width: 0; font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+.hours-grid input::-webkit-calendar-picker-indicator { display: none; }
+@media (max-width: 400px) { .hours-grid { grid-template-columns: 34px repeat(3, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-1); } }

@@ -78,11 +78,11 @@
 
   // ---------- availability polling ----------
   function schedulePoll(ms) { clearTimeout(S.pollTimer); S.pollTimer = setTimeout(() => refresh(false), ms); }
-  async function refresh(userAction) {
+  async function refresh(userAction, fresh) {
     if (!S.date) return;
     if (document.visibilityState !== 'visible' && !userAction) { schedulePoll(POLL_MS); return; }
     const t = S.time || 'now';
-    const { data } = await api(`availability?date=${S.date}&time=${encodeURIComponent(t)}&party_size=${S.party}`);
+    const { data } = await api(`availability?date=${S.date}&time=${encodeURIComponent(t)}&party_size=${S.party}${fresh ? '&fresh=' + Date.now() : ''}`);
     if (!data.ok) {
       S.failed = true; S.backoff = Math.min(S.backoff + 1, BACKOFF.length);
       setStatus('error', 'not updated'); banner('poll', 'error', "Couldn't refresh table status. Booking is paused until we reconnect.");
@@ -219,7 +219,7 @@
     if (window.turnstile && S.ts.widgetId != null) { try { window.turnstile.reset(S.ts.widgetId); } catch {} S.ts.token = null; }
     if (!data.ok) { handleHoldError(status, data); return; }
     syncServer(data.server_now); S.hold = data; S.extendUsed = false; S.mode = 'form'; openForm();
-    refresh(true);
+    if (S.statuses[S.selected]) S.statuses[S.selected].ui_status = 'held'; renderFloor(); refresh(true, true);
   }
   function handleHoldError(status, data) {
     const e = data.error || {}; const code = e.code;
@@ -230,7 +230,7 @@
         `<button class="btn neutral" id="sheetBack">Back to the plan</button>${waBtn()}`);
       $('sheetBack').addEventListener('click', () => { closeSheet(); refresh(true); });
       $('sheetBody').querySelectorAll('[data-alt]').forEach((b) => b.addEventListener('click', () => { const a = alts[+b.dataset.alt]; const lp = localParts(new Date(a.starts_at)); S.date = lp.date; S.time = lp.time; S.isNow = false; S.selected = a.table_code; renderDays(); refresh(true).then(() => openTableCard()); }));
-      refresh(true); return;
+      refresh(true, true); return;
     }
     if (code === 'turnstile_failed') { showError('Bot check failed', 'Please reload the page and try again.'); return; }
     if (code === 'bookings_disabled') { showError('Booking is paused', 'Online booking is temporarily unavailable. Please message the manager.'); return; }
@@ -255,10 +255,10 @@
       `<form id="bookForm" novalidate>
         <div class="grid2"><div class="field"><label for="fn">First name</label><input id="fn" name="first_name" autocomplete="given-name" required maxlength="80"><span class="hint" hidden></span></div>
         <div class="field"><label for="ln">Last name</label><input id="ln" name="last_name" autocomplete="family-name" required maxlength="80"><span class="hint" hidden></span></div></div>
-        <div class="field" style="margin-top:12px"><label for="ph">Mobile</label><input id="ph" name="phone" inputmode="tel" autocomplete="tel" placeholder="050 123 4567" required><span class="hint" id="phHint">UAE numbers can be entered without +971</span></div>
-        <div class="field" style="margin-top:12px"><label for="em">Email</label><input id="em" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254"><span class="hint" id="emHint">For your confirmation and reminder</span></div>
-        <div class="field" style="margin-top:12px"><label for="nt">Special request <span style="color:var(--text-3)">(optional)</span></label><input id="nt" name="guest_note" maxlength="500" placeholder="Window seat, birthday…"></div>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="privacy" required><span>I agree to the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. Booking details are used only for this reservation.</span></label>
+        <div class="field" style="margin-top:var(--sp-5)"><label for="ph">Mobile</label><input id="ph" name="phone" inputmode="tel" autocomplete="tel" placeholder="050 123 4567" required><span class="hint" id="phHint">UAE numbers can be entered without +971</span></div>
+        <div class="field" style="margin-top:var(--sp-5)"><label for="em">Email</label><input id="em" name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254"><span class="hint" id="emHint">For your confirmation and reminder</span></div>
+        <div class="field" style="margin-top:var(--sp-5)"><label for="nt">Special request <span style="color:var(--text-3)">(optional)</span></label><input id="nt" name="guest_note" maxlength="500" placeholder="Window seat, birthday…"></div>
+        <label class="check" style="margin-top:var(--sp-4)"><input type="checkbox" id="privacy" required><span>I agree to the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. Booking details are used only for this reservation.</span></label>
         <label class="check"><input type="checkbox" id="mkt"><span>Send me occasional news and offers from Cafe Wayfarer</span></label>
         <div id="formError" class="caption" style="color:var(--red)" role="alert"></div>
       </form>`,
@@ -290,11 +290,11 @@
     else if (data.error?.code === 'hold_expired') onExpired(); else { b.hidden = true; $('timerHint').textContent = data.error?.message || 'Could not extend.'; }
   }
   function onExpired() {
-    const code = S.selected; S.hold = null; S.mode = 'browse';
+    const code = S.selected; S.hold = null; S.mode = 'browse'; if (S.statuses[code] && S.statuses[code].ui_status === 'held') { S.statuses[code].ui_status = 'free'; renderFloor(); } refresh(true, true);
     openSheet(`<div class="head-row"><div><h2 id="sheetTitle">Time's up</h2><p class="subhead">We held Table ${esc(code)} for ${Math.round((S.layout.settings?.hold_ttl_seconds || 300) / 60)} minutes. It's back on the plan now — try again and we'll grab it if it's still free.</p></div></div>`, '',
       `<button class="btn primary" id="retryBtn">Try again · Table ${esc(code)}</button><button class="btn neutral" id="sheetBack">Choose another table</button>`);
     $('sheetBack').addEventListener('click', closeSheet);
-    $('retryBtn').addEventListener('click', async () => { S.selected = code; S.mode = 'card'; openTableCard(true); refresh(true); }); // server decides; the cached plan may still show the old hold
+    $('retryBtn').addEventListener('click', async () => { S.selected = code; S.mode = 'card'; openTableCard(true); refresh(true, true); }); // server decides; the cached plan may still show the old hold
   }
   const readForm = () => ({ hold_token: S.hold?.hold_token, first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), email: $('em').value.trim(), guest_note: $('nt').value.trim() || null, marketing_opt_in: $('mkt').checked });
   function validateForm(v) {
@@ -310,7 +310,7 @@
     const v = readForm(); if (!validateForm(v)) return;
     b.disabled = true; b.innerHTML = '<span class="spinner"></span> Confirming…';
     const { status, data } = await api('confirm', { method: 'POST', body: v });
-    if (data.ok) { clearInterval(S.holdTimer); S.hold = null; S.mode = 'done'; showSuccess(data); refresh(true); return; }
+    if (data.ok) { clearInterval(S.holdTimer); S.hold = null; S.mode = 'done'; if (S.statuses[S.selected]) S.statuses[S.selected].ui_status = 'reserved'; renderFloor(); showSuccess(data); refresh(true, true); return; }
     b.disabled = false; b.textContent = 'Confirm booking';
     const e = data.error || {};
     if (e.code === 'hold_expired') { onExpired(); return; }
@@ -343,7 +343,8 @@
     if (!S.hold) return; const tok = S.hold.hold_token; S.hold = null; clearInterval(S.holdTimer);
     const body = JSON.stringify({ hold_token: tok });
     if (navigator.sendBeacon) navigator.sendBeacon('/api/release', new Blob([body], { type: 'application/json' })); else fetch('/api/release', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true });
-    setTimeout(() => refresh(true), 500);
+    if (S.selected && S.statuses[S.selected] && S.statuses[S.selected].ui_status === 'held') S.statuses[S.selected].ui_status = 'free';
+    setTimeout(() => refresh(true, true), 700);
   }
   window.addEventListener('pagehide', () => { if (S.hold) releaseHold(); });
 
