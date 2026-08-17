@@ -66,7 +66,12 @@
     const start = openFrom && openFrom > today ? openFrom : today;
     const horizon = data.settings?.booking_horizon_days ?? 7;
     if (openFrom && openFrom > today) banner('opens', 'info', `Online booking opens on <b>${esc(fmtDate(openFrom, { day: 'numeric', month: 'long', year: 'numeric' }))}</b> after our renovation. Each date can be booked up to ${horizon} days ahead — from <b>${esc(fmtDate(addDays(openFrom, -horizon), { day: 'numeric', month: 'long' }))}</b>.`);
-    const days = []; for (let i = 0; i <= horizon; i++) { const d = addDays(today, i); if (d >= start) days.push(d); }
+    // hide today once nothing can be booked anymore (past last seating minus lead, or closed today)
+    const lp = localParts(serverNow()); const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(lp.weekday);
+    const ex = (data.service_exceptions || []).find((e) => e.date === today); const hh = ex || (data.service_hours || []).find((h) => h.weekday === wd);
+    const toMin = (hm) => hm ? (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5)) : 0; const lead = data.settings?.min_lead_minutes ?? 15;
+    const todayGone = hh && (hh.is_open === false || (hh.last_seating && toMin(lp.time) + lead > toMin(hh.last_seating)));
+    const days = []; for (let i = 0; i <= horizon; i++) { const d = addDays(today, i); if (d >= start && !(todayGone && d === today)) days.push(d); }
     if (!days.length || days[days.length - 1] < start) { for (let i = 0; i < 8; i++) days.push(addDays(start, i)); }
     S.days = days; S.date = days[0]; renderDays(); $('dateHint').textContent = fmtDate(S.date, { month: 'long', year: 'numeric' });
     return true;
@@ -100,7 +105,7 @@
     }
     renderTimes(); if (!S.time) { const slot = (data.slots || []).find((x) => x.free_tables > 0) || (data.slots || [])[0]; if (slot) { S.time = slot.time; return refresh(true); }
       // nothing left today: move to the next day automatically (only on first load, never while the user is choosing)
-      if (!S.autoAdvanced && S.date === localParts(serverNow()).date && S.days && S.days.length > 1) { S.autoAdvanced = true; S.date = S.days[1]; renderDays(); return refresh(true); } }
+      const todayD = localParts(serverNow()).date; if (!S.autoAdvanced && S.date === todayD && S.days && S.days.length > 1) { S.autoAdvanced = true; S.days = S.days.filter((d) => d !== todayD); S.date = S.days[0]; renderDays(); $('dateHint').textContent = fmtDate(S.date, { month: 'long', year: 'numeric' }); return refresh(true); } }
     if (renderDurations()) return refresh(true); // duration no longer fits before closing → re-query with the shorter one
     renderFloor(); updateCta(); updateEmpty(); tickStatus(); schedulePoll(POLL_MS);
   }

@@ -27,6 +27,7 @@ export async function onRequest({ request, env, params }) {
   try {
     if (request.method === 'GET') {
       const map = { floor: ['floor', { at: u.searchParams.get('at') || '' }], guest: ['guest', { phone: u.searchParams.get('phone') || '', q: u.searchParams.get('q') || '', guest_id: u.searchParams.get('id') || '' }],
+                    guests: ['guests', { filter: u.searchParams.get('filter') || 'all', q: u.searchParams.get('q') || '', offset: u.searchParams.get('offset') || '0', limit: u.searchParams.get('limit') || '50', sort: u.searchParams.get('sort') || '' }],
                     occupancy: ['occupancy', { id: u.searchParams.get('id') }], day: ['day', { date: u.searchParams.get('date') }], settings: ['settings', {}], stats: ['stats', { date: u.searchParams.get('date') || '' }] };
       const m = map[path]; if (!m) return err(404, 'not_found', 'Unknown endpoint');
       const data = await rpc(env, 'staff_rpc', { p_token: env.STAFF_READ_TOKEN, p_action: m[0], p: m[1] });

@@ -44,7 +44,7 @@
     if (!list.length) { $('todayList').innerHTML = '<div class="item"><span class="caption">No bookings today yet.</span></div>'; return; }
     $('todayList').innerHTML = list.map((o) => {
       const g = o.guest || {}; const name = g.first_name ? `${g.first_name} ${g.last_name || ''}`.trim() : (o.kind === 'walkin' ? 'Walk-in' : 'Guest');
-      const tag = o.status === 'pending_approval' ? '<span class="badge pending">needs approval</span>' : g.is_returning ? `<span class="badge returning">returning · ${g.visits_count}</span>` : (g.id ? '<span class="badge new">new</span>' : '');
+      const tag = o.status === 'pending_approval' ? '<span class="badge pending">needs approval</span>' : g.in_base ? `<span class="badge returning">${g.visits_count ? 'returning · ' + g.visits_count : 'in database'}</span>` : g.is_returning ? `<span class="badge returning">returning · ${g.visits_count}</span>` : (g.id ? '<span class="badge new">new</span>' : '');
       const cls = o.status === 'seated' ? 'occupied' : o.status === 'confirmed' ? 'reserved' : o.status === 'pending_approval' ? 'held' : o.status;
       return `<div class="item clickable" data-id="${o.id}"><span class="time">${fmtT(o.starts_at)}</span><span class="tbl-num ${cls}">${esc(o.table_code)}</span><div class="who"><div class="name ellip" title="${esc(name)}">${esc(name)}</div><div class="caption ellip">${o.party_size} guests · ${esc(STATUS_LABEL[o.status] || o.status)}${o.code ? ' · ' + esc(o.code) : ''} ${tag}</div></div></div>`;
     }).join('');
@@ -65,7 +65,7 @@
   $('sheetClose').addEventListener('click', closeSheet); scrim.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeSheet());
 
-  const guestCard = (g, o) => !g ? '' : `<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:600" class="ellip" title="${esc(g.first_name)} ${esc(g.last_name)}">${esc(g.first_name || '')} ${esc(g.last_name || '')}</div><div class="caption ellip">${esc(g.phone || '')}${g.email ? ' · ' + esc(g.email) : ''}</div></div>${g.is_returning ? `<span class="badge returning">${g.visits_count} visits</span>` : '<span class="badge new">new guest</span>'}</div>
+  const guestCard = (g, o) => !g ? '' : `<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div style="min-width:0"><div style="font-weight:600" class="ellip" title="${esc(g.first_name)} ${esc(g.last_name)}">${esc(g.first_name || '')} ${esc(g.last_name || '')}</div><div class="caption ellip">${esc(g.phone || '')}${g.email ? ' · ' + esc(g.email) : ''}</div></div>${g.in_base ? `<span class="badge returning">in database · ${g.visits_count} visits</span>` : g.is_returning ? `<span class="badge returning">${g.visits_count} visits</span>` : '<span class="badge new">new guest</span>'}</div>
     <div class="divider"></div><dl class="kv">${o?.code ? `<dt>Booking</dt><dd>${esc(o.code)} · ${o.party_size} guests · ${fmtT(o.starts_at)}–${fmtT(o.ends_at)}</dd>` : ''}${o?.guest_note ? `<dt>Note</dt><dd>${esc(o.guest_note)}</dd>` : ''}${o?.staff_note ? `<dt>Staff</dt><dd>${esc(o.staff_note)}</dd>` : ''}<dt>No-shows</dt><dd style="${g.no_show_count ? 'color:var(--red)' : ''}">${g.no_show_count}</dd>${g.notes ? `<dt>Notes</dt><dd>${esc(g.notes)}</dd>` : ''}${g.vip ? '<dt>VIP</dt><dd>yes</dd>' : ''}${g.blocked ? '<dt>Blocked</dt><dd style="color:var(--red)">yes</dd>' : ''}</dl>
     <div style="display:flex;gap:8px;margin-top:12px">${g.phone ? `<a class="btn neutral" style="height:40px" href="tel:${esc(g.phone)}">Call</a><a class="btn whatsapp" style="height:40px" href="https://wa.me/${esc(String(g.phone).replace(/[^0-9]/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>`;
 
@@ -78,7 +78,7 @@
     let body = cur ? guestCard(cur.guest, cur) : '';
     let acts = '';
     if (!cur) acts = `<div class="action-grid"><button class="btn green" data-a="walkin">Seat walk-in<small>occupies the table now</small></button><button class="btn neutral" data-a="block">Block table<small>maintenance / event</small></button><button class="btn secondary" data-a="phone">Phone booking<small>reserve for later</small></button></div>`;
-    else if (cur.status === 'seated') acts = `<div class="action-grid"><button class="btn green" data-a="close">Release table<small>closes this visit</small></button><button class="btn secondary" data-a="feedback">Send feedback survey<small>2.5 h after close</small></button><button class="btn neutral" data-a="block">Block after<small>maintenance / event</small></button><button class="btn neutral" data-a="note">Staff note<small>e.g. joined with 5</small></button></div>`;
+    else if (cur.status === 'seated') acts = `<div class="action-grid"><button class="btn green" data-a="close">Release table<small>closes this visit</small></button><button class="btn secondary" data-a="feedback">Send feedback survey<small>sends now · auto 2.5 h after close</small></button><button class="btn neutral" data-a="block">Block after<small>maintenance / event</small></button><button class="btn neutral" data-a="note">Staff note<small>e.g. joined with 5</small></button></div>`;
     else if (cur.kind === 'block') acts = `<div class="action-grid"><button class="btn green" data-a="close">Unblock now<small>closes the block</small></button></div>`;
     else if (cur.status === 'confirmed') acts = `<div class="action-grid"><button class="btn green" data-a="seat">Guest arrived<small>seat now</small></button><button class="btn neutral" data-a="no_show">No-show<small>15 min after time</small></button><button class="btn danger" data-a="cancel">Cancel booking<small>asks to confirm</small></button><button class="btn neutral" data-a="note">Staff note</button></div>`;
     else if (cur.status === 'pending_approval') acts = `<div class="banner warn" style="margin:0"><span>Guest has <b>${cur.guest?.no_show_count || 0} previous no-shows</b>. Table is held until you decide.</span></div><div class="action-grid"><button class="btn primary" data-a="approve">Approve<small>confirm booking</small></button><button class="btn danger" data-a="decline">Decline<small>cancel &amp; email guest</small></button></div>`;
@@ -96,7 +96,7 @@
     if (o.status === 'confirmed') acts = `<div class="action-grid"><button class="btn green" data-a="seat">Guest arrived<small>seat now</small></button><button class="btn neutral" data-a="no_show">No-show<small>15 min after time</small></button><button class="btn danger" data-a="cancel">Cancel booking<small>asks to confirm</small></button><button class="btn neutral" data-a="note">Staff note</button></div>`;
     else if (o.status === 'pending_approval') acts = `<div class="action-grid"><button class="btn primary" data-a="approve">Approve</button><button class="btn danger" data-a="decline">Decline</button></div>`;
     else if (o.status === 'seated') acts = `<div class="action-grid"><button class="btn green" data-a="close">Release table</button><button class="btn secondary" data-a="feedback">Send feedback survey</button></div>`;
-    else if (o.status === 'closed') acts = `<div class="action-grid"><button class="btn secondary" data-a="feedback">Send feedback survey<small>2.5 h after close</small></button></div>`;
+    else if (o.status === 'closed') acts = `<div class="action-grid"><button class="btn secondary" data-a="feedback">Send feedback survey<small>sends now · auto 2.5 h after close</small></button></div>`;
     const hist = (data.events || []).map((e) => `<div class="caption">${fmtDT(e.at)} · ${esc(e.from || '—')} → ${esc(e.to)} · ${esc(e.actor)}${e.reason ? ' · ' + esc(e.reason) : ''}</div>`).join('');
     openSheet(`<div class="head-row"><div><h2 id="sheetTitle">${esc(o.code || (o.kind === 'walkin' ? 'Walk-in' : 'Booking'))}</h2><div class="subhead">Table ${esc(o.table_code)} · ${fmtDT(o.starts_at)} · ${o.party_size} guests · ${esc(o.source)}</div></div><span class="badge ${o.status === 'seated' ? 'occupied' : o.status === 'confirmed' ? 'reserved' : o.status === 'pending_approval' ? 'pending' : 'blocked'}">${esc(STATUS_LABEL[o.status] || o.status)}</span></div>`,
       guestCard(o.guest, o) + acts + `<details><summary class="caption" style="cursor:pointer;min-height:44px;display:flex;align-items:center">History</summary>${hist || '<div class="caption">—</div>'}</details>`, `<button class="btn neutral" id="sheetBack">Close</button>`);
@@ -107,7 +107,7 @@
   // ---------- actions ----------
   async function run(name, p, okMsg) {
     const { data } = await action(name, p);
-    if (data.ok) { toast(okMsg || 'Done'); closeSheet(); await loadFloor(); return data; }
+    if (data.ok) { toast(data.message || okMsg || 'Done'); closeSheet(); await loadFloor(); return data; }
     const e = data.error || {};
     if (e.code === 'slot_taken' && e.details?.conflicts) { showConflicts(e); return null; }
     toast(e.message || 'Failed'); return null;
@@ -142,7 +142,7 @@
       case 'cancel': return askConfirm('Cancel this booking?', `<b>${esc(o.code || '')}</b>, table ${esc(t.code)}, ${fmtDT(o.starts_at)}. The guest gets a cancellation email. This does not release a seated guest — use "Release table" for that.`, 'Cancel booking', (reason) => run('cancel', { occupancy_id: o.id, reason }, 'Booking cancelled'), 'Reason (optional)');
       case 'approve': return run('approve', { occupancy_id: o.id, decision: 'approve' }, 'Approved — guest emailed');
       case 'decline': return askConfirm('Decline this request?', 'The table is released and the guest receives an email.', 'Decline', () => run('approve', { occupancy_id: o.id, decision: 'decline' }, 'Declined'));
-      case 'feedback': return run('feedback_send', { occupancy_id: o.id }, 'Survey queued');
+      case 'feedback': return run('feedback_send', { occupancy_id: o.id }, 'Survey sent');
       case 'note': return form('Staff note', `<div class="field"><label for="staff_note">Note</label><input id="staff_note" name="staff_note" value="${esc(o.staff_note || '')}" maxlength="500" placeholder="e.g. joined with table 5"></div>`, 'Save', (v) => run('note', { occupancy_id: o.id, staff_note: v.staff_note }, 'Saved'));
       case 'walkin': return form(`Walk-in · Table ${t.code}`, `${stepperHtml('party_size', Math.max(t.seats_min, 2), 1, 12)}<div class="grid2" style="margin-top:var(--sp-5)"><div class="field"><label for="first_name">Name (optional)</label><input id="first_name" name="first_name" maxlength="80"></div><div class="field"><label for="phone">Mobile (optional)</label><input id="phone" name="phone" inputmode="tel"></div></div>`, 'Seat now', (v) => run('walkin', { table_code: t.code, party_size: +v.party_size, first_name: v.first_name, phone: v.phone }, `Walk-in seated at ${t.code}`)), wireStepper(1, 12);
       case 'block': { const now = localDateTime(S.floor.server_now); return form(`Block table ${t.code}`, `<div class="grid2"><div class="field"><label for="starts_at">From</label><input id="starts_at" name="starts_at" type="datetime-local" value="${now}"></div><div class="field"><label for="ends_at">Until</label><input id="ends_at" name="ends_at" type="datetime-local" value="${now.slice(0, 11)}23:00"></div></div><div class="field" style="margin-top:var(--sp-5)"><label for="reason">Reason</label><input id="reason" name="reason" maxlength="200" placeholder="Maintenance, private event…"></div>`, 'Block', (v) => run('block', { table_code: t.code, starts_at: v.starts_at + ':00+04:00', ends_at: v.ends_at + ':00+04:00', reason: v.reason }, `Table ${t.code} blocked`)); }
@@ -157,19 +157,33 @@
   }
   $('newBooking').addEventListener('click', () => phoneBooking(null));
 
-  // ---------- guests ----------
+  // ---------- guests (directory: All / Database (imported Excel) / New guests) ----------
+  const G = { filter: 'all', q: '', offset: 0, limit: 50, items: [], total: 0, counts: null, busy: false };
+  const SEG_TITLE = { all: 'All guests', base: 'Guest database', new: 'New guests' };
+  const guestBadge = (g) => g.in_base ? `<span class="badge returning">in database${g.visits_count ? ' · ' + g.visits_count : ''}</span>` : `<span class="badge new">new${g.visits_count ? ' · ' + g.visits_count : ''}</span>`;
+  const guestRow = (g) => `<div class="item clickable" data-id="${g.id}"><div class="who"><div class="name ellip">${esc(g.first_name || '')} ${esc(g.last_name || '')}${(!g.first_name && !g.last_name) ? esc(g.phone) : ''}${g.vip ? ' ★' : ''}${g.blocked ? ' 🚫' : ''}</div><div class="caption ellip">${esc(g.phone)}${g.email ? ' · ' + esc(g.email) : ''}${g.in_base ? '' : ' · since ' + fmtD(g.first_seen_at)}${g.no_show_count ? ' · ' + g.no_show_count + ' no-shows' : ''}</div></div>${guestBadge(g)}</div>`;
   let qTimer;
-  $('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(searchGuests, 300); });
-  async function searchGuests() {
-    const q = $('q').value.trim(); if (q.length < 2) { $('guestList').innerHTML = '<div class="item"><span class="caption">Type at least 2 characters</span></div>'; return; }
-    const { data } = await api('guest?q=' + encodeURIComponent(q));
-    const gs = data.guests || [];
-    $('guestList').innerHTML = gs.length ? gs.map((g) => `<div class="item clickable" data-id="${g.id}"><div class="who"><div class="name ellip">${esc(g.first_name || '')} ${esc(g.last_name || '')}${g.vip ? ' ★' : ''}${g.blocked ? ' 🚫' : ''}</div><div class="caption ellip">${esc(g.phone)}${g.email ? ' · ' + esc(g.email) : ''} · ${g.visits_count} visits · ${g.no_show_count} no-shows</div></div></div>`).join('') : '<div class="item"><span class="caption">No guests found</span></div>';
-    $('guestList').querySelectorAll('.item').forEach((it) => it.addEventListener('click', () => openGuest(gs.find((g) => g.id === it.dataset.id))));
+  $('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { G.q = $('q').value.trim(); loadGuests(true); }, 300); });
+  $('guestSeg').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { G.filter = b.dataset.f; $('guestSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); loadGuests(true); }));
+  $('moreGuests').addEventListener('click', () => loadGuests(false));
+  async function loadGuests(reset) {
+    if (G.busy) return; G.busy = true;
+    if (reset) { G.offset = 0; G.items = []; $('guestList').innerHTML = '<div class="item"><span class="caption">Loading…</span></div>'; }
+    const { data } = await api(`guests?filter=${G.filter}&q=${encodeURIComponent(G.q)}&offset=${G.offset}&limit=${G.limit}`);
+    G.busy = false;
+    if (!data.ok) { $('guestList').innerHTML = `<div class="item"><span class="caption">${esc(data.error?.message || 'Cannot load guests')}</span></div>`; return; }
+    G.counts = data.counts; G.total = data.total; G.items = G.items.concat(data.guests || []); G.offset = G.items.length;
+    $('guestSeg').querySelectorAll('button').forEach((b) => { b.innerHTML = `<span>${b.dataset.f === 'all' ? 'All' : b.dataset.f === 'base' ? 'Database' : 'New guests'}</span><span class="n">${data.counts[b.dataset.f]}</span>`; });
+    $('guestsTitle').textContent = SEG_TITLE[G.filter]; $('guestsHint').textContent = G.q ? `${G.total} match “${G.q}”` : `${G.total} guests${G.filter === 'new' ? ' · newest first' : ' · A–Z'}`;
+    $('guestList').innerHTML = G.items.length ? G.items.map(guestRow).join('') : `<div class="item"><span class="caption">${G.q ? 'No guests match' : G.filter === 'new' ? 'No new guests yet — everyone who booked so far is in the database.' : 'No guests'}</span></div>`;
+    $('guestList').querySelectorAll('.item.clickable').forEach((it) => it.addEventListener('click', () => openGuestById(it.dataset.id)));
+    $('moreGuests').hidden = G.items.length >= G.total; $('moreGuests').textContent = `Show more (${G.total - G.items.length} left)`;
   }
+  async function openGuestById(id) { const { data } = await api('guest?id=' + encodeURIComponent(id)); const g = (data.guests || [])[0]; if (g) openGuest(g); else toast('Guest not found'); }
+  const searchGuests = () => loadGuests(true);
   function openGuest(g) {
-    openSheet(`<div class="head-row"><div><h2 id="sheetTitle">${esc(g.first_name || '')} ${esc(g.last_name || '')}</h2><div class="subhead">${esc(g.phone)} · since ${fmtD(g.first_seen_at)} · ${esc(g.source)}</div></div></div>`,
-      guestCard({ ...g, is_returning: g.visits_count > 0 }, null) + `<div class="card"><h3>History</h3>${(g.history || []).map((h) => `<div class="caption" style="margin-top:var(--sp-2)">${fmtDT(h.starts_at)} · Table ${esc(h.table_code)} · ${h.party_size} · ${esc(STATUS_LABEL[h.status] || h.status)}${h.code ? ' · ' + esc(h.code) : ''}</div>`).join('') || '<div class="caption">No visits yet</div>'}</div>
+    openSheet(`<div class="head-row"><div><h2 id="sheetTitle">${esc(g.first_name || '')} ${esc(g.last_name || '')}</h2><div class="subhead">${esc(g.phone)} · ${g.in_base ? 'in database (imported)' : 'new guest'} · since ${fmtD(g.first_seen_at)}</div></div></div>`,
+      guestCard({ ...g, is_returning: g.visits_count > 0 || g.in_base }, null) + `<div class="card"><h3>History</h3>${(g.history || []).map((h) => `<div class="caption" style="margin-top:var(--sp-2)">${fmtDT(h.starts_at)} · Table ${esc(h.table_code)} · ${h.party_size} · ${esc(STATUS_LABEL[h.status] || h.status)}${h.code ? ' · ' + esc(h.code) : ''}</div>`).join('') || '<div class="caption">No visits yet</div>'}</div>
        <div class="card"><div class="field"><label for="notes">Manager notes</label><textarea id="notes">${esc(g.notes || '')}</textarea></div>
        <div class="settings-row" style="margin-top:var(--sp-4)"><span>VIP</span><button class="switch" id="vip" role="switch" aria-checked="${g.vip}"></button></div>
        <div class="settings-row"><span>Stop list (block online bookings)</span><button class="switch" id="blocked" role="switch" aria-checked="${g.blocked}"></button></div></div>`,
@@ -205,7 +219,7 @@
     S.view = b.dataset.view; document.querySelectorAll('.tabbar button').forEach((x) => x.removeAttribute('aria-current')); b.setAttribute('aria-current', 'page');
     document.querySelectorAll('.view').forEach((v) => v.hidden = v.id !== 'view-' + S.view);
     $('title').textContent = { floor: 'Floor now', guests: 'Guests', settings: 'Settings' }[S.view];
-    if (S.view === 'settings') loadSettings(); if (S.view === 'guests') setTimeout(() => $('q').focus(), 100); if (S.view === 'floor') loadFloor();
+    if (S.view === 'settings') loadSettings(); if (S.view === 'guests') { if (!G.counts) loadGuests(true); } if (S.view === 'floor') loadFloor();
   }));
 
   loadFloor(); schedule();

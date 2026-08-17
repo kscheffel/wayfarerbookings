@@ -37,8 +37,9 @@
       </div>
     </section>
     <section id="view-guests" class="view" hidden>
-      <div class="pad"><div class="field"><label for="q">Search guests</label><input id="q" placeholder="Name, phone or email" inputmode="search" autocomplete="off"></div></div>
-      <div class="pad" style="margin-top:var(--sp-3)"><div class="list" id="guestList"><div class="item"><span class="caption">Type to search</span></div></div></div>
+      <div class="pad"><div class="seg" id="guestSeg" role="tablist" aria-label="Guest segments"><button data-f="all" aria-pressed="true">All</button><button data-f="base" aria-pressed="false">Database</button><button data-f="new" aria-pressed="false">New guests</button></div></div>
+      <div class="pad" style="margin-top:var(--sp-4)"><div class="field"><label for="q" id="qLabel">Search guests</label><input id="q" placeholder="Name, phone or email" inputmode="search" autocomplete="off"></div></div>
+      <div class="pad" style="margin-top:var(--sp-3)"><div class="section-title" style="margin:0 0 var(--sp-2)"><h3 id="guestsTitle">All guests</h3><span class="caption" id="guestsHint"></span></div><div class="list" id="guestList"><div class="item"><span class="caption">Loading…</span></div></div><div style="margin-top:var(--sp-4)"><button class="btn secondary" id="moreGuests" hidden>Show more</button></div></div>
     </section>
     <section id="view-settings" class="view" hidden>
       <div class="pad" id="settingsBox"><div class="card"><span class="caption">Loading…</span></div></div>

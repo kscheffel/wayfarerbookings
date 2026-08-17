@@ -25,6 +25,9 @@
 .seg { display: flex; background: var(--grey-tint-12); border-radius: var(--radius-button); padding: 3px; }
 .seg button { flex: 1; height: 38px; min-height: 38px; border-radius: 10px; font-size: var(--fs-subhead); font-weight: 500; }
 .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+#guestSeg button { height: auto; min-height: 48px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.2; }
+#guestSeg button .n { font-size: var(--fs-caption); color: var(--text-2); font-weight: 600; }
+#guestSeg button[aria-pressed="true"] .n { color: var(--accent); }
 .settings-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); min-height: var(--hit-target); flex-wrap: wrap; padding: var(--sp-2) 0; }
 .settings-row > div:first-child { flex: 1 1 200px; min-width: 0; }
 .switch { width: 51px; height: 31px; border-radius: 16px; background: var(--grey-tint-24); position: relative; transition: background var(--dur-fast); flex: 0 0 auto; min-width: 51px; min-height: 31px; }
