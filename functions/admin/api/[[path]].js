@@ -29,6 +29,8 @@ export async function onRequest({ request, env, params }) {
       const map = { floor: ['floor', { at: u.searchParams.get('at') || '' }], guest: ['guest', { phone: u.searchParams.get('phone') || '', q: u.searchParams.get('q') || '', guest_id: u.searchParams.get('id') || '' }],
                     guests: ['guests', { filter: u.searchParams.get('filter') || 'all', q: u.searchParams.get('q') || '', offset: u.searchParams.get('offset') || '0', limit: u.searchParams.get('limit') || '50', sort: u.searchParams.get('sort') || '' }],
                     occupancy: ['occupancy', { id: u.searchParams.get('id') }], day: ['day', { date: u.searchParams.get('date') }], settings: ['settings', {}], stats: ['stats', { date: u.searchParams.get('date') || '' }] };
+      // CRM reads take their query string as is; booking.crm_read() validates every parameter
+      for (const k of ['calendar', 'crm_guests', 'crm_guest', 'waitlist', 'analytics', 'campaigns']) map[k] = [k, Object.fromEntries(u.searchParams)];
       const m = map[path]; if (!m) return err(404, 'not_found', 'Unknown endpoint');
       const data = await rpc(env, 'staff_rpc', { p_token: env.STAFF_READ_TOKEN, p_action: m[0], p: m[1] });
       return json({ ...data, actor: email });
@@ -36,6 +38,14 @@ export async function onRequest({ request, env, params }) {
     if (request.method === 'POST' && path === 'action') {
       const body = await request.json();
       const { status, data } = await n8n(env, 'booking/admin', { body, headers: { 'x-actor-email': email } });
+      return json(data, status);
+    }
+    // AI brief: the database returns a payload without names, phones, emails or allergies; only that goes to the model
+    if (request.method === 'POST' && path === 'ai') {
+      const b = await request.json(); const kind = b.kind === 'guest' ? 'guest' : 'day';
+      const src = await rpc(env, 'staff_rpc', { p_token: env.STAFF_READ_TOKEN, p_action: 'ai_' + kind, p: kind === 'guest' ? { id: b.id } : { date: b.date || '' } });
+      if (!src.ok) return json(src, 404);
+      const { status, data } = await n8n(env, 'booking/ai', { body: { kind, data: src.data } });
       return json(data, status);
     }
     return err(405, 'method_not_allowed', 'Unsupported');

@@ -18,6 +18,6 @@ export async function onRequest({ request, env, params }) {
   }
   if (method !== 'POST') return err(405, 'method_not_allowed', 'POST only');
   let body; try { body = await request.json(); } catch { return err(400, 'validation_error', 'Body must be JSON'); }
-  const { status, data } = await n8n(env, target, { body, headers: { 'cf-connecting-ip': ip, 'user-agent': request.headers.get('user-agent') || '' } });
+  const { status, data } = await n8n(env, target, { body, headers: { 'x-client-ip': ip, 'user-agent': request.headers.get('user-agent') || '' } });
   return json(data, status === 0 ? 503 : status);
 }

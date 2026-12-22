@@ -3,7 +3,7 @@
    one table per hold; hold timer = expires_at − (server_now + elapsed); release on leave. */
 (() => {
   'use strict';
-  { const st = document.createElement('style'); st.textContent = WayfarerFloor.CSS; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = WayfarerFloor.CSS; document.head.prepend(st); /* app.css wins */ }
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const TZ = 'Asia/Dubai';
@@ -73,7 +73,12 @@
     const todayGone = hh && (hh.is_open === false || (hh.last_seating && toMin(lp.time) + lead > toMin(hh.last_seating)));
     const days = []; for (let i = 0; i <= horizon; i++) { const d = addDays(today, i); if (d >= start && !(todayGone && d === today)) days.push(d); }
     if (!days.length || days[days.length - 1] < start) { for (let i = 0; i < 8; i++) days.push(addDays(start, i)); }
-    S.days = days; S.date = days[0]; renderDays(); $('dateHint').textContent = fmtDate(S.date, { month: 'long', year: 'numeric' });
+    S.days = days; S.date = days[0];
+    // choice made in the journal on cafewayfarer.com: ?date=2027-01-22&time=19:00&guests=4
+    const pre = new URLSearchParams(location.search), g = Number(pre.get('guests'));
+    if (g >= 1 && g <= 12) { S.party = g; $('partyVal').textContent = g; $('partyMinus').disabled = g <= 1; $('partyPlus').disabled = g >= 12; }
+    if (days.includes(pre.get('date'))) { S.date = pre.get('date'); if (/^([01]\d|2[0-3]):[0-5]\d$/.test(pre.get('time') || '')) S.time = pre.get('time'); }
+    renderDays(); $('dateHint').textContent = fmtDate(S.date, { month: 'long', year: 'numeric' });
     return true;
   }
   function renderDays() {
