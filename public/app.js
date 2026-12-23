@@ -193,6 +193,7 @@
     if (!S.selected) return ['Select a table on the plan', true];
     const st = S.statuses[S.selected]; if (!st) return ['Select a table on the plan', true];
     if (st.ui_status !== 'free') return [st.max_duration && Number(st.max_duration) < (S.duration || 0) ? `Table ${S.selected}: free for up to ${durLabel(Number(st.max_duration))} — tap for options` : `Table ${S.selected} is ${st.ui_status === 'occupied' ? 'occupied' : st.ui_status === 'blocked' ? 'unavailable' : 'reserved'}`, st.max_duration && Number(st.max_duration) < (S.duration || 0) ? false : true];
+    if (st.kept) return ['Please choose a smaller table', true];
     if (!st.fits) return [`Table ${S.selected} seats ${S.tables[S.selected]?.seats_min}–${S.tables[S.selected]?.seats_max}`, true];
     return [`Book Table ${S.selected}`, false];
   }
@@ -219,6 +220,7 @@
     const maxDur = st.max_duration ? Number(st.max_duration) : null;
     let footer;
     if (S.party > S.maxSeats) footer = `<p class="caption" style="text-align:center">Our largest table seats ${S.maxSeats}.</p>${waBtn('For your party, message the manager')}`;
+    else if (st.kept) footer = `<p class="caption" style="text-align:center">We keep Table ${code} for larger parties while a smaller table is free. Please choose one of the free tables.</p><button class="btn neutral" id="sheetBack">Back to the plan</button>`;
     else if (!fits) footer = `<p class="caption" style="text-align:center">Table ${code} seats ${t.seats_min}–${t.seats_max}. Change the number of guests or pick another table.</p><button class="btn neutral" id="sheetBack">Back to the plan</button>`;
     else if (!free && maxDur && maxDur < dur) footer = `<p class="caption" style="text-align:center">Table ${code} is free at this time for up to <b>${durLabel(maxDur)}</b> — the next booking starts right after.</p><button class="btn secondary" id="shortenBtn">Book for ${durLabel(maxDur)} instead</button><button class="btn neutral" id="sheetBack">Choose another table</button>`;
     else if (!free) footer = `<button class="btn neutral" id="sheetBack">Choose another table</button>${waBtn('Or ask the manager')}`;
